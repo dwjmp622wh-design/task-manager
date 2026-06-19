@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Task Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: #f6f7fb;
+    color: #323338;
+    font-size: 14px;
+    min-height: 100vh;
+  }
+
+  /* ── Top bar ── */
+  .topbar {
+    background: #fff;
+    border-bottom: 1px solid #e6e9ef;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    height: 56px;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar h1 { font-size: 18px; font-weight: 600; flex: 1; }
+  .topbar-tab {
+    padding: 6px 14px;
+    border-radius: 6px 6px 0 0;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    color: #676879;
+    border: none;
+    background: none;
+  }
+  .topbar-tab.active { color: #0073ea; border-bottom: 2px solid #0073ea; }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    background: #fff;
+    border-bottom: 1px solid #e6e9ef;
+    padding: 8px 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-primary {
+    background: #0073ea;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: background .15s;
+  }
+  .btn-primary:hover { background: #0060c2; }
+
+  /* ── Main content ── */
+  .content { padding: 24px; }
+
+  /* ── Group ── */
+  .group { margin-bottom: 32px; }
+  .group-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0;
+    padding: 4px 0;
+  }
+  .group-collapse-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #676879;
+    padding: 2px;
+    border-radius: 4px;
+    transition: background .1s;
+    line-height: 1;
+  }
+  .group-collapse-btn:hover { background: #e6e9ef; }
+  .group-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #323338;
+    cursor: pointer;
+    border: none;
+    background: none;
+    padding: 2px 4px;
+    border-radius: 4px;
+  }
+  .group-name:hover { background: #f0f0f0; }
+  .group-name[contenteditable="true"] { outline: 2px solid #0073ea; background: #fff; }
+  .group-count { font-size: 12px; color: #676879; }
+
+  /* ── Table ── */
+  .task-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; }
+  .task-table th {
+    background: #f5f6f8;
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: #676879;
+    border-bottom: 1px solid #e6e9ef;
+    white-space: nowrap;
+  }
+  .task-table th:first-child { width: 40%; }
+  .task-table th.col-status, .task-table th.col-date, .task-table th.col-priority, .task-table th.col-people { width: 130px; text-align: center; }
+  .task-row { border-bottom: 1px solid #f0f0f0; transition: background .1s; }
+  .task-row:hover { background: #f9f9fc; }
+  .task-row:last-child { border-bottom: none; }
+  .task-cell { padding: 10px 14px; vertical-align: middle; }
+  .task-cell.center { text-align: center; }
+
+  /* ── Task name cell ── */
+  .task-name-cell { display: flex; align-items: center; gap: 6px; }
+  .expand-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #676879;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    flex-shrink: 0;
+    transition: background .1s;
+  }
+  .expand-btn:hover { background: #e6e9ef; }
+  .expand-btn svg { transition: transform .2s; }
+  .expand-btn.open svg { transform: rotate(90deg); }
+  .task-name-input {
+    border: none;
+    background: transparent;
+    font-size: 14px;
+    color: #323338;
+    flex: 1;
+    outline: none;
+    font-family: inherit;
+    padding: 2px 4px;
+    border-radius: 4px;
+  }
+  .task-name-input:focus { background: #f0f4ff; outline: 2px solid #0073ea; }
+  .delete-task-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #c3c6d4;
+    opacity: 0;
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-size: 16px;
+    line-height: 1;
+    transition: color .1s, opacity .1s;
+  }
+  .task-row:hover .delete-task-btn { opacity: 1; }
+  .delete-task-btn:hover { color: #e2445c; background: #ffe5e8; }
+
+  /* ── Subitems ── */
+  .subitems-row { display: none; }
+  .subitems-row.open { display: table-row; }
+  .subitems-cell { padding: 0 0 8px 40px; }
+  .subtable { width: 100%; border-collapse: collapse; border: 1px solid #e6e9ef; border-radius: 6px; overflow: hidden; }
+  .subtable th {
+    background: #f8f9fb;
+    padding: 8px 12px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    color: #676879;
+    border-bottom: 1px solid #e6e9ef;
+  }
+  .subtable th.center { text-align: center; }
+  .subtable td { padding: 8px 12px; border-bottom: 1px solid #f5f5f5; vertical-align: middle; }
+  .subtable tr:last-child td { border-bottom: none; }
+  .subtable tr:hover td { background: #f9f9fc; }
+  .subitem-name-input {
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #323338;
+    flex: 1;
+    outline: none;
+    font-family: inherit;
+    padding: 2px 4px;
+    border-radius: 4px;
+    width: 100%;
+  }
+  .subitem-name-input:focus { background: #f0f4ff; outline: 2px solid #0073ea; }
+  .subitem-name-cell { display: flex; align-items: center; gap: 4px; }
+  .delete-subitem-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #c3c6d4;
+    opacity: 0;
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .subtable tr:hover .delete-subitem-btn { opacity: 1; }
+  .delete-subitem-btn:hover { color: #e2445c; background: #ffe5e8; }
+
+  /* ── Add subitem row ── */
+  .add-subitem-row td { padding: 6px 12px; }
+  .add-subitem-btn {
+    background: none;
+    border: none;
+    color: #0073ea;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: inherit;
+    font-weight: 500;
+    padding: 2px 0;
+  }
+  .add-subitem-btn:hover { color: #0060c2; }
+
+  /* ── Add task row ── */
+  .add-task-row td { padding: 8px 14px; }
+  .add-task-btn {
+    background: none;
+    border: none;
+    color: #0073ea;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: inherit;
+    font-weight: 500;
+    padding: 2px 0;
+  }
+  .add-task-btn:hover { color: #0060c2; }
+
+  /* ── Add group ── */
+  .add-group-btn {
+    background: none;
+    border: 2px dashed #c3c6d4;
+    border-radius: 8px;
+    padding: 12px 24px;
+    color: #676879;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    font-weight: 500;
+    transition: border-color .15s, color .15s;
+  }
+  .add-group-btn:hover { border-color: #0073ea; color: #0073ea; }
+
+  /* ── Pill / badge ── */
+  .pill {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    min-width: 90px;
+    text-align: center;
+    transition: filter .1s;
+  }
+  .pill:hover { filter: brightness(1.12); }
+  .pill.empty { background: #c3c6d4; color: #fff; }
+
+  /* Status colors */
+  .status-not-started { background: #c3c6d4; }
+  .status-working { background: #fdab3d; }
+  .status-stuck { background: #e2445c; }
+  .status-done { background: #00c875; }
+
+  /* Priority colors */
+  .priority-critical { background: #333333; }
+  .priority-high { background: #401694; }
+  .priority-medium { background: #5559df; }
+  .priority-low { background: #579bfc; }
+
+  /* ── Dropdown ── */
+  .dropdown-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+  }
+  .dropdown {
+    position: fixed;
+    background: #fff;
+    border: 1px solid #e6e9ef;
+    border-radius: 8px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.15);
+    z-index: 201;
+    min-width: 160px;
+    padding: 6px 0;
+    overflow: hidden;
+  }
+  .dropdown-item {
+    display: block;
+    width: 100%;
+    padding: 8px 14px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .dropdown-item:hover { background: #f5f6f8; }
+  .dropdown-item .pill { width: 100%; }
+  .dropdown-divider { border: none; border-top: 1px solid #e6e9ef; margin: 4px 0; }
+
+  /* Date input */
+  .date-input {
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    color: #323338;
+    font-family: inherit;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    text-align: center;
+    outline: none;
+    width: 110px;
+  }
+  .date-input:hover { background: #f0f0f0; }
+  .date-input:focus { background: #f0f4ff; outline: 2px solid #0073ea; }
+
+  /* Group color strip */
+  .group-strip { width: 4px; border-radius: 4px; height: 22px; display: inline-block; vertical-align: middle; margin-right: 4px; }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .content { padding: 12px; }
+    .task-table th.col-priority, .task-table td.col-priority { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>freelance</h1>
+  <button class="topbar-tab active">Main table</button>
+  <button class="topbar-tab">Kanban</button>
+</div>
+
+<div class="toolbar">
+  <button class="btn-primary" id="globalAddTask">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    New task
+  </button>
+</div>
+
+<div class="content" id="app"></div>
+
+<!-- Dropdown portal -->
+<div id="dropdown-overlay" class="dropdown-overlay" style="display:none"></div>
+<div id="dropdown" class="dropdown" style="display:none"></div>
+
+<script>
+// ── Data ──────────────────────────────────────────────────────────────────────
+const COLORS = ['#037f4c','#0073ea','#e2445c','#fdab3d','#9d50dd','#00c875','#ff642e','#333'];
+
+const STATUS_OPTIONS = [
+  { value: 'not-started', label: 'Not Started', cls: 'status-not-started' },
+  { value: 'working',     label: 'Working on it', cls: 'status-working' },
+  { value: 'stuck',       label: 'Stuck', cls: 'status-stuck' },
+  { value: 'done',        label: 'Done', cls: 'status-done' },
+];
+
+const PRIORITY_OPTIONS = [
+  { value: 'critical', label: 'Critical ⚠️', cls: 'priority-critical' },
+  { value: 'high',     label: 'High', cls: 'priority-high' },
+  { value: 'medium',   label: 'Medium', cls: 'priority-medium' },
+  { value: 'low',      label: 'Low', cls: 'priority-low' },
+];
+
+function uid() { return '_' + Math.random().toString(36).slice(2, 10); }
+
+function defaultData() {
+  return {
+    groups: [
+      {
+        id: uid(), name: 'portfolio', color: '#037f4c', collapsed: false,
+        tasks: [
+          {
+            id: uid(), name: 'fundamentals', status: 'done', dueDate: '', priority: '', expanded: true,
+            subitems: [
+              { id: uid(), name: 'make a flow (chtgpt)', status: 'done', date: '' },
+              { id: uid(), name: 'go over old fields', status: 'done', date: '' },
+              { id: uid(), name: 'finish one design screen', status: 'done', date: '' },
+              { id: uid(), name: 'design system', status: 'done', date: '' },
+              { id: uid(), name: '2 figma options', status: 'done', date: '' },
+            ]
+          },
+          { id: uid(), name: 'calcloud one flow', status: 'done', dueDate: '2025-03-03', priority: 'high', expanded: false, subitems: [] },
+          { id: uid(), name: 'components', status: 'done', dueDate: '2025-03-03', priority: 'medium', expanded: false, subitems: [] },
+          { id: uid(), name: 'research about usability', status: 'not-started', dueDate: '2025-02-28', priority: '', expanded: false, subitems: [] },
+          { id: uid(), name: 'define project goal and objective', status: 'not-started', dueDate: '2025-03-03', priority: 'high', expanded: false, subitems: [] },
+          { id: uid(), name: 'remove progress bar + different page to table', status: 'done', dueDate: '2025-03-03', priority: '', expanded: false, subitems: [] },
+        ]
+      }
+    ]
+  };
+}
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem('task-manager-data');
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return defaultData();
+}
+
+function saveData() {
+  localStorage.setItem('task-manager-data', JSON.stringify(state));
+}
+
+let state = loadData();
+
+// ── Dropdown ──────────────────────────────────────────────────────────────────
+let dropdownOpen = false;
+const overlayEl = document.getElementById('dropdown-overlay');
+const dropdownEl = document.getElementById('dropdown');
+
+function openDropdown(anchorEl, items, onSelect) {
+  dropdownEl.innerHTML = '';
+  items.forEach(item => {
+    const btn = document.createElement('button');
+    btn.className = 'dropdown-item';
+    if (item.divider) {
+      const hr = document.createElement('hr');
+      hr.className = 'dropdown-divider';
+      dropdownEl.appendChild(hr);
+      return;
+    }
+    if (item.pill) {
+      const pill = document.createElement('span');
+      pill.className = 'pill ' + item.cls;
+      pill.textContent = item.label;
+      btn.appendChild(pill);
+    } else {
+      btn.textContent = item.label;
+    }
+    btn.addEventListener('click', () => {
+      closeDropdown();
+      onSelect(item.value);
+    });
+    dropdownEl.appendChild(btn);
+  });
+
+  const rect = anchorEl.getBoundingClientRect();
+  dropdownEl.style.display = 'block';
+  overlayEl.style.display = 'block';
+
+  // position below anchor
+  let top = rect.bottom + 4;
+  let left = rect.left;
+  const ddW = 180, ddH = dropdownEl.offsetHeight || 200;
+  if (left + ddW > window.innerWidth) left = window.innerWidth - ddW - 8;
+  if (top + ddH > window.innerHeight) top = rect.top - ddH - 4;
+  dropdownEl.style.top = top + 'px';
+  dropdownEl.style.left = left + 'px';
+  dropdownOpen = true;
+}
+
+function closeDropdown() {
+  dropdownEl.style.display = 'none';
+  overlayEl.style.display = 'none';
+  dropdownOpen = false;
+}
+
+overlayEl.addEventListener('click', closeDropdown);
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function getStatusOpt(val) { return STATUS_OPTIONS.find(o => o.value === val) || STATUS_OPTIONS[0]; }
+function getPriorityOpt(val) { return PRIORITY_OPTIONS.find(o => o.value === val); }
+
+function pillHTML(text, cls, extra) {
+  return `<span class="pill ${cls}" ${extra || ''}>${text}</span>`;
+}
+
+function render() {
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+
+  state.groups.forEach((group, gi) => {
+    const groupEl = document.createElement('div');
+    groupEl.className = 'group';
+
+    // header
+    const header = document.createElement('div');
+    header.className = 'group-header';
+    header.innerHTML = `
+      <button class="group-collapse-btn" data-gi="${gi}" title="${group.collapsed ? 'Expand' : 'Collapse'}">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style="transform:rotate(${group.collapsed ? '-90deg' : '0deg'});transition:transform .2s">
+          <path d="M3 5l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <span class="group-strip" style="background:${group.color}"></span>
+      <span class="group-name" contenteditable="true" data-gi="${gi}">${escHTML(group.name)}</span>
+      <span class="group-count">${group.tasks.length} task${group.tasks.length !== 1 ? 's' : ''}</span>
+    `;
+    groupEl.appendChild(header);
+
+    if (!group.collapsed) {
+      // table
+      const table = document.createElement('table');
+      table.className = 'task-table';
+      table.innerHTML = `
+        <thead><tr>
+          <th>Task</th>
+          <th class="col-status">Status</th>
+          <th class="col-date">Due date</th>
+          <th class="col-priority">Priority</th>
+        </tr></thead>
+      `;
+      const tbody = document.createElement('tbody');
+
+      group.tasks.forEach((task, ti) => {
+        const statusOpt = getStatusOpt(task.status);
+        const prioOpt = getPriorityOpt(task.priority);
+
+        // main row
+        const tr = document.createElement('tr');
+        tr.className = 'task-row';
+        tr.innerHTML = `
+          <td class="task-cell">
+            <div class="task-name-cell">
+              <button class="expand-btn ${task.expanded ? 'open' : ''}" data-gi="${gi}" data-ti="${ti}">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <path d="M4 2l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <input class="task-name-input" type="text" value="${escAttr(task.name)}" data-gi="${gi}" data-ti="${ti}" />
+              <button class="delete-task-btn" data-gi="${gi}" data-ti="${ti}" title="Delete task">×</button>
+            </div>
+          </td>
+          <td class="task-cell center col-status">
+            ${pillHTML(statusOpt.label, statusOpt.cls, `data-gi="${gi}" data-ti="${ti}" data-type="status"`)}
+          </td>
+          <td class="task-cell center col-date">
+            <input type="date" class="date-input" value="${escAttr(task.dueDate || '')}" data-gi="${gi}" data-ti="${ti}" data-field="dueDate" />
+          </td>
+          <td class="task-cell center col-priority">
+            ${prioOpt
+              ? pillHTML(prioOpt.label, prioOpt.cls, `data-gi="${gi}" data-ti="${ti}" data-type="priority"`)
+              : `<span class="pill empty" data-gi="${gi}" data-ti="${ti}" data-type="priority">—</span>`
+            }
+          </td>
+        `;
+        tbody.appendChild(tr);
+
+        // subitems row
+        const subTr = document.createElement('tr');
+        subTr.className = 'subitems-row' + (task.expanded ? ' open' : '');
+        const subTd = document.createElement('td');
+        subTd.className = 'subitems-cell';
+        subTd.colSpan = 4;
+
+        const subtable = document.createElement('table');
+        subtable.className = 'subtable';
+        subtable.innerHTML = `<thead><tr>
+          <th>Subitem</th>
+          <th class="center" style="width:120px">Status</th>
+          <th class="center" style="width:110px">Date</th>
+          <th style="width:32px"></th>
+        </tr></thead>`;
+        const subTbody = document.createElement('tbody');
+
+        task.subitems.forEach((sub, si) => {
+          const subStatusOpt = getStatusOpt(sub.status);
+          const subRow = document.createElement('tr');
+          subRow.innerHTML = `
+            <td>
+              <div class="subitem-name-cell">
+                <input class="subitem-name-input" type="text" value="${escAttr(sub.name)}" data-gi="${gi}" data-ti="${ti}" data-si="${si}" />
+              </div>
+            </td>
+            <td style="text-align:center">
+              ${pillHTML(subStatusOpt.label, subStatusOpt.cls, `data-gi="${gi}" data-ti="${ti}" data-si="${si}" data-type="sub-status"`)}
+            </td>
+            <td style="text-align:center">
+              <input type="date" class="date-input" value="${escAttr(sub.date || '')}" data-gi="${gi}" data-ti="${ti}" data-si="${si}" data-field="subDate" />
+            </td>
+            <td>
+              <button class="delete-subitem-btn" data-gi="${gi}" data-ti="${ti}" data-si="${si}" title="Delete">×</button>
+            </td>
+          `;
+          subTbody.appendChild(subRow);
+        });
+
+        // add subitem row
+        const addSubRow = document.createElement('tr');
+        addSubRow.className = 'add-subitem-row';
+        addSubRow.innerHTML = `<td colspan="4"><button class="add-subitem-btn" data-gi="${gi}" data-ti="${ti}">
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="none"><path d="M5.5.5v10M.5 5.5h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          Add subitem
+        </button></td>`;
+        subTbody.appendChild(addSubRow);
+
+        subtable.appendChild(subTbody);
+        subTd.appendChild(subtable);
+        subTr.appendChild(subTd);
+        tbody.appendChild(subTr);
+      });
+
+      // add task row
+      const addRow = document.createElement('tr');
+      addRow.className = 'add-task-row';
+      addRow.innerHTML = `<td colspan="4"><button class="add-task-btn" data-gi="${gi}">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Add task
+      </button></td>`;
+      tbody.appendChild(addRow);
+
+      table.appendChild(tbody);
+      groupEl.appendChild(table);
+    }
+
+    app.appendChild(groupEl);
+  });
+
+  // add group button
+  const addGroupBtn = document.createElement('button');
+  addGroupBtn.className = 'add-group-btn';
+  addGroupBtn.id = 'addGroupBtn';
+  addGroupBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> Add new group`;
+  app.appendChild(addGroupBtn);
+
+  bindEvents();
+}
+
+// ── Events ────────────────────────────────────────────────────────────────────
+function bindEvents() {
+  const app = document.getElementById('app');
+
+  // group collapse
+  app.querySelectorAll('.group-collapse-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const gi = +btn.dataset.gi;
+      state.groups[gi].collapsed = !state.groups[gi].collapsed;
+      saveData(); render();
+    });
+  });
+
+  // group name edit
+  app.querySelectorAll('.group-name').forEach(el => {
+    el.addEventListener('blur', () => {
+      const gi = +el.dataset.gi;
+      state.groups[gi].name = el.textContent.trim() || 'Group';
+      saveData();
+    });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); }});
+  });
+
+  // expand task
+  app.querySelectorAll('.expand-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const gi = +btn.dataset.gi, ti = +btn.dataset.ti;
+      state.groups[gi].tasks[ti].expanded = !state.groups[gi].tasks[ti].expanded;
+      saveData(); render();
+    });
+  });
+
+  // task name
+  app.querySelectorAll('.task-name-input').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const gi = +inp.dataset.gi, ti = +inp.dataset.ti;
+      state.groups[gi].tasks[ti].name = inp.value;
+      saveData();
+    });
+  });
+
+  // subitem name
+  app.querySelectorAll('.subitem-name-input').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const gi = +inp.dataset.gi, ti = +inp.dataset.ti, si = +inp.dataset.si;
+      state.groups[gi].tasks[ti].subitems[si].name = inp.value;
+      saveData();
+    });
+  });
+
+  // date inputs
+  app.querySelectorAll('.date-input').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const gi = +inp.dataset.gi, ti = +inp.dataset.ti;
+      if (inp.dataset.field === 'dueDate') {
+        state.groups[gi].tasks[ti].dueDate = inp.value;
+      } else {
+        const si = +inp.dataset.si;
+        state.groups[gi].tasks[ti].subitems[si].date = inp.value;
+      }
+      saveData();
+    });
+  });
+
+  // status/priority pills
+  app.querySelectorAll('.pill[data-type]').forEach(pill => {
+    pill.addEventListener('click', e => {
+      e.stopPropagation();
+      const gi = +pill.dataset.gi, ti = +pill.dataset.ti;
+      const type = pill.dataset.type;
+
+      if (type === 'status') {
+        openDropdown(pill, STATUS_OPTIONS.map(o => ({ ...o, pill: true })), val => {
+          state.groups[gi].tasks[ti].status = val;
+          saveData(); render();
+        });
+      } else if (type === 'priority') {
+        openDropdown(pill, [
+          ...PRIORITY_OPTIONS.map(o => ({ ...o, pill: true })),
+          { divider: true },
+          { value: '', label: 'Clear priority', pill: false }
+        ], val => {
+          state.groups[gi].tasks[ti].priority = val;
+          saveData(); render();
+        });
+      } else if (type === 'sub-status') {
+        const si = +pill.dataset.si;
+        openDropdown(pill, STATUS_OPTIONS.map(o => ({ ...o, pill: true })), val => {
+          state.groups[gi].tasks[ti].subitems[si].status = val;
+          saveData(); render();
+        });
+      }
+    });
+  });
+
+  // delete task
+  app.querySelectorAll('.delete-task-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const gi = +btn.dataset.gi, ti = +btn.dataset.ti;
+      state.groups[gi].tasks.splice(ti, 1);
+      saveData(); render();
+    });
+  });
+
+  // delete subitem
+  app.querySelectorAll('.delete-subitem-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const gi = +btn.dataset.gi, ti = +btn.dataset.ti, si = +btn.dataset.si;
+      state.groups[gi].tasks[ti].subitems.splice(si, 1);
+      saveData(); render();
+    });
+  });
+
+  // add task
+  app.querySelectorAll('.add-task-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const gi = +btn.dataset.gi;
+      state.groups[gi].tasks.push({ id: uid(), name: 'New task', status: 'not-started', dueDate: '', priority: '', expanded: false, subitems: [] });
+      saveData(); render();
+    });
+  });
+
+  // add subitem
+  app.querySelectorAll('.add-subitem-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const gi = +btn.dataset.gi, ti = +btn.dataset.ti;
+      state.groups[gi].tasks[ti].subitems.push({ id: uid(), name: 'New subitem', status: 'not-started', date: '' });
+      state.groups[gi].tasks[ti].expanded = true;
+      saveData(); render();
+    });
+  });
+
+  // add group
+  const addGroupBtn = document.getElementById('addGroupBtn');
+  if (addGroupBtn) {
+    addGroupBtn.addEventListener('click', () => {
+      const color = COLORS[state.groups.length % COLORS.length];
+      state.groups.push({ id: uid(), name: 'New group', color, collapsed: false, tasks: [] });
+      saveData(); render();
+    });
+  }
+}
+
+// global new task button
+document.getElementById('globalAddTask').addEventListener('click', () => {
+  if (state.groups.length === 0) {
+    state.groups.push({ id: uid(), name: 'Tasks', color: COLORS[0], collapsed: false, tasks: [] });
+  }
+  state.groups[0].tasks.push({ id: uid(), name: 'New task', status: 'not-started', dueDate: '', priority: '', expanded: false, subitems: [] });
+  saveData(); render();
+});
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function escHTML(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escAttr(s) { return String(s).replace(/"/g,'&quot;'); }
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
