@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "habit-tracker",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "3456"],
+      "port": 3456
+    },
+    {
+      "name": "task-manager",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "3457"],
+      "port": 3457
+    }
+  ]
+}
